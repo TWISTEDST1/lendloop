@@ -40,6 +40,7 @@ export const automationKind = v.union(v.literal("notification"), v.literal("over
 // Every action I want a record of. If it changes who has what, or who can do what, it is here.
 export const AUDIT_ACTIONS = [
   "tool.created",
+  "tool.updated",
   "tool.removed",
   "loan.requested",
   "loan.approved",

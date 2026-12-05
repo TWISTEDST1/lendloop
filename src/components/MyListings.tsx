@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { ImagePlus, Images, Package, Plus, Trash, X } from "lucide-react";
+import { Check, ImagePlus, Images, Package, Pencil, Plus, Trash, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
@@ -15,8 +15,13 @@ const MAX_PHOTOS = 2;
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+type Category = (typeof CATEGORIES)[number];
+type Condition = (typeof CONDITIONS)[number];
+type MyTool = { _id: Id<"tools">; name: string; category: Category; condition: Condition; description: string };
+
 export function MyListings() {
   const tools = useQuery(api.tools.mine);
+  const [editing, setEditing] = useState<Id<"tools"> | null>(null);
   const [viewing, setViewing] = useState<{ name: string; photos: string[] } | null>(null);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -33,7 +38,8 @@ export function MyListings() {
         ) : (
           <ul className="divide-y divide-line">
             {tools.map((t) => (
-              <li key={t._id} className="flex items-center gap-4 px-5 py-4">
+              <li key={t._id} className="px-5 py-4">
+                <div className="flex items-center gap-4">
                 {t.images.length > 0 ? (
                   <button
                     type="button"
@@ -64,7 +70,14 @@ export function MyListings() {
                     <Badge>{t.condition}</Badge>
                   </div>
                 </div>
-                <RemoveButton toolId={t._id} />
+                <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+                  <Button variant="ghost" size="sm" icon={Pencil} onClick={() => setEditing(editing === t._id ? null : t._id)}>
+                    Edit
+                  </Button>
+                  <RemoveButton toolId={t._id} />
+                </div>
+                </div>
+                {editing === t._id && <EditToolForm tool={t} onDone={() => setEditing(null)} />}
               </li>
             ))}
           </ul>
@@ -102,6 +115,68 @@ export function RemoveButton({ toolId, label = "Remove" }: { toolId: Id<"tools">
       </Button>
       {error && <p className="mt-1 text-xs text-danger">{error}</p>}
     </div>
+  );
+}
+
+// Editing changes the words only. The server checks again that the listing is mine,
+// so this form cannot be used to change somebody else's listing.
+function EditToolForm({ tool, onDone }: { tool: MyTool; onDone: () => void }) {
+  const update = useMutation(api.tools.update);
+  const [name, setName] = useState(tool.name);
+  const [category, setCategory] = useState<Category>(tool.category);
+  const [condition, setCondition] = useState<Condition>(tool.condition);
+  const [description, setDescription] = useState(tool.description);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await update({ toolId: tool._id, name, category, condition, description });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-4 space-y-3 rounded-xl bg-canvas p-4">
+      <Field label="Name">
+        <input required minLength={3} maxLength={80} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Category">
+          <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+            {CATEGORIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Condition">
+          <select className={inputClass} value={condition} onChange={(e) => setCondition(e.target.value as Condition)}>
+            {CONDITIONS.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <Field label="Description" hint={`${description.length}/1000`}>
+        <textarea maxLength={1000} rows={3} className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </Field>
+      <ErrorText message={error} />
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" icon={Check} disabled={busy}>
+          {busy ? "Saving…" : "Save changes"}
+        </Button>
+      </div>
+    </form>
   );
 }
 

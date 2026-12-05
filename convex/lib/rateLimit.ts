@@ -8,6 +8,7 @@ const HOUR = 60 * 60 * 1000;
 // The numbers are generous for a real person and tight for a script.
 export const RATE_LIMITS = {
   createTool: { max: 10, windowMs: HOUR, message: "You can add up to 10 listings an hour." },
+  editTool: { max: 30, windowMs: HOUR, message: "You can edit listings up to 30 times an hour." },
   requestLoan: { max: 20, windowMs: HOUR, message: "You can send up to 20 borrow requests an hour." },
   uploadImage: { max: 30, windowMs: HOUR, message: "You can upload up to 30 photos an hour." },
   changeLoan: { max: 60, windowMs: HOUR, message: "You are answering requests too quickly." },

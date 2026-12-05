@@ -201,6 +201,41 @@ export const create = mutation({
   },
 });
 
+/**
+ * Edits the details of a listing. Only the owner can do it, not even an admin: an admin
+ * may take a bad listing down, but should not be able to rewrite what a neighbour said.
+ * The new text goes through the same cleaning as a new listing.
+ */
+export const update = mutation({
+  args: {
+    toolId: v.id("tools"),
+    name: v.string(),
+    category,
+    condition,
+    description: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const me = await requireUser(ctx);
+    const tool = await ctx.db.get(args.toolId);
+    if (!tool || tool.status !== "active" || tool.ownerId !== me._id) throw new ConvexError("Listing not found.");
+    await enforceRateLimit(ctx, me._id, "editTool");
+    const name = cleanLine(args.name, "Name", LIMITS.name, true, LIMITS.nameMin);
+    await ctx.db.patch(args.toolId, {
+      name,
+      category: args.category,
+      condition: args.condition,
+      description: cleanText(args.description, "Description", LIMITS.description, false),
+    });
+    await audit(ctx, {
+      actor: me,
+      action: "tool.updated",
+      targetType: "tool",
+      targetId: args.toolId,
+      summary: `${firstName(me.name)} edited "${name}"`,
+    });
+  },
+});
+
 /** Owners can remove their own listings. Admins can remove any, and the log says so. */
 export const remove = mutation({
   args: { toolId: v.id("tools") },

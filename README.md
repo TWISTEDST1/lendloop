@@ -17,7 +17,8 @@ I take security very seriously, so I designed the app around one rule: **the bro
 
 ### 2. Who can do what
 
-- A user can only change their own things. Approve, decline and "returned" check that the caller is the lender. Cancel checks that the caller is the borrower.
+- A user can only create, edit and delete their own listings. Not even an admin can edit somebody else's listing. An admin can only take it down.
+- A user can only act on their own loans. Approve, decline and "returned" check that the caller is the lender. Cancel checks that the caller is the borrower.
 - When somebody tries to touch a loan that is not theirs, I answer "not found". I do not confirm that the loan exists.
 - Rights are written as a list per role in `convex/lib/auth.ts`. A function asks "may this user do X?" (`requirePermission`), so every admin action is checked on the server. The admin pages are also hidden in the browser, but that is only for a tidy screen.
 - Nobody can make themselves an admin. There is no button, form or public function for it. Signing in on the admin page gives no rights at all.
@@ -52,9 +53,9 @@ I take security very seriously, so I designed the app around one rule: **the bro
 - A borrower with a late tool cannot be approved for another one until it is back.
 - A request whose dates have passed cannot be approved.
 
-### 7. Privacy
+### 7. Privacy and data minimisation
 
-- Visitors who are not signed in see only a tool's name, category, cover photo and whether it is free today.
+- Visitors who are not signed in see only a tool's name, category, cover photo and whether it is free today. The brief asks for name and category only. I added the cover photo and the "available" badge because they make the page useful, and neither says anything about the owner. If you prefer the strict list, it is one change in `listPublic` in `convex/tools.ts`.
 - Neighbours see first names only. Emails are never sent to the browser, not even to admins.
 - n8n receives only what an email needs: first names, the tool name, the dates and one email address.
 - n8n does not save successful runs, and failed runs are deleted after 7 days.
@@ -123,7 +124,7 @@ npx convex run admin:setRole '{"name":"Ama Mensah","role":"user"}'
 
 Code cannot protect people when they meet, so the homepage and the dashboard show simple advice (`src/components/home/SafetyTips.tsx`): meet at a place you both know, do not go to an unknown place to collect a tool, go in daylight, never pay anybody, use a strong password, sign out on shared devices, and check your requests so nobody borrows in your name.
 
-## How it works
+## Architecture
 
 ```
 Browser (Next.js + Clerk)
@@ -147,7 +148,7 @@ n8n "Error handler"            report a failed run                            (P
 | Requirement | Where |
 | --- | --- |
 | Public page with a read-only tool list and sign-in | `src/app/page.tsx`, `listPublic` in `convex/tools.ts` |
-| List a tool | `src/components/MyListings.tsx`, `tools.create` |
+| List, edit and delete your own tools | `src/components/MyListings.tsx`, `tools.create`, `tools.update`, `tools.remove` |
 | Request dates, approve, decline, mark returned | `ToolCard.tsx`, `LoanList.tsx`, `convex/loans.ts` |
 | My tools, my requests, incoming requests, category filter | `src/app/(workspace)/app/` |
 | Roles enforced in Convex | `convex/lib/auth.ts`, `convex/admin.ts` |
@@ -279,7 +280,7 @@ docker-compose.yml     n8n and Mailpit
 
 ## Testing
 
-I tested the backend from end to end against a local Convex deployment, with test users for each role. All 53 checks pass. They cover:
+I tested the backend from end to end against a local Convex deployment, with test users for each role. All 56 checks pass. They cover:
 
 - **Permissions:** owners cannot borrow their own tool, borrowers cannot approve, normal users cannot remove other people's listings, give badges or read admin data.
 - **Admin promotion:** a verified admin email becomes admin, and the same email unverified does not.

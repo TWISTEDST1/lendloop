@@ -10,6 +10,7 @@ export type AuditEntry = FunctionReturnType<typeof api.admin.auditLog>[number];
 
 const ACTIONS: Record<string, { label: string; icon: LucideIcon; color: string }> = {
   "tool.created": { label: "Listing added", icon: Package, color: "#1976d2" },
+  "tool.updated": { label: "Listing edited", icon: Package, color: "#3f51b5" },
   "tool.removed": { label: "Listing removed", icon: PackageX, color: "#c62828" },
   "loan.requested": { label: "Loan requested", icon: Send, color: "#e65100" },
   "loan.approved": { label: "Loan approved", icon: CircleCheck, color: "#2e7d32" },

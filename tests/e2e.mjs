@@ -58,6 +58,11 @@ const created = run("tools:create", { name: "Cordless drill", category: "Power t
 check("Alice lists a tool", created.ok, created.error);
 const toolId = created.value;
 
+const edit = { toolId, name: "Cordless drill", category: "Power tools", condition: "Like new", description: "18V, two batteries and a case" };
+check("owner edits own listing", run("tools:update", edit, alice).ok);
+check("another user cannot edit it", !run("tools:update", edit, bob).ok);
+check("an admin cannot edit it either", !run("tools:update", edit, admin).ok);
+
 const pub = run("tools:listPublic", {});
 check("public list hides owner, condition and description", pub.ok && pub.value.some((t) => t._id === toolId) &&
   pub.value.every((t) => Object.keys(t).sort().join() === "_id,available,category,image,name"), JSON.stringify(pub.value?.[0]));
