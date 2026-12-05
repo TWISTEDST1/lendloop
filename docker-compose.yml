@@ -1,0 +1,45 @@
+# Local n8n for LendLoop, plus Mailpit as a fake SMTP server so you can read the emails
+# the workflows send without a real mail provider.
+#
+#   cp n8n/.env.example n8n/.env   # then fill in the secrets
+#   docker compose up -d
+#
+# n8n:     http://localhost:5678
+# Mailpit: http://localhost:8025   (SMTP on mailpit:1025 inside the network)
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest # pin an exact version in production
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678" # only reachable from this machine
+    env_file: ./n8n/.env
+    environment:
+      GENERIC_TIMEZONE: UTC
+      TZ: UTC
+      WEBHOOK_URL: http://localhost:5678/
+      # The Code nodes verify and create HMAC signatures with Node's crypto module and
+      # read the shared secrets from the environment.
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # Data minimisation: don't keep payloads of successful runs, prune the rest after 7 days.
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # lets n8n reach a local Convex backend
+    depends_on:
+      - mailpit
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  n8n_data:

@@ -1,0 +1,377 @@
+{
+  "name": "LendLoop - Loan notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop/loan-event",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "2e5d61e3-07f9-4c1a-b4a4-a439640e9a3b",
+      "name": "Loan event webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "6039d0a7-9c53-4c07-a0a5-5621f23c9e4d"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convex signs `${timestamp}.${rawBody}` with HMAC-SHA256 (LENDLOOP_WEBHOOK_SECRET).\n// Reject anything unsigned, tampered with, or older than 5 minutes (replay protection).\nconst crypto = require('crypto');\nconst item = $input.first();\nconst headers = item.json.headers || {};\nlet raw;\nif (item.binary && item.binary.data) {\n  raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n} else {\n  raw = JSON.stringify(item.json.body);\n}\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst ts = Number(headers['x-lendloop-timestamp']);\nconst given = String(headers['x-lendloop-signature'] || '').replace(/^sha256=/, '');\nlet valid = false;\nlet reason = '';\nif (!secret) {\n  reason = 'LENDLOOP_WEBHOOK_SECRET is not set';\n} else if (!Number.isInteger(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {\n  reason = 'missing or stale timestamp';\n} else {\n  const expected = crypto.createHmac('sha256', secret).update(ts + '.' + raw).digest('hex');\n  valid = given.length === expected.length &&\n    crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));\n  if (!valid) reason = 'signature mismatch';\n}\nreturn [{ json: { valid, reason, event: valid ? JSON.parse(raw) : null } }];"
+      },
+      "id": "3df58277-d359-4109-a6db-32e2a2e4c92a",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "01976cea-ec13-4743-8f83-f4b05f99c7e5",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a9fbbf54-a929-4e7c-b7f1-290beb335c6a",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { accepted: true, id: $json.event.id } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "23b89b53-8153-42e3-ad68-d2e6af393231",
+      "name": "Accept (202)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"error\": \"unauthorized\" }",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "af05079a-77cf-4469-baa3-5d9eccda8557",
+      "name": "Reject (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Only first names, the tool name and dates reach n8n; nothing else about the users.\nconst e = $input.first().json.event;\nconst name = e.recipient.firstName;\nconst other = e.counterpart.firstName;\nconst tool = e.tool.name;\nconst dates = e.loan.startDate + ' to ' + e.loan.endDate;\nconst templates = {\n  'loan.requested': [other + ' wants to borrow your ' + tool,\n    'Hi ' + name + ',\\n\\n' + other + ' asked to borrow your ' + tool + ' from ' + dates + '.\\nOpen LendLoop to approve or decline the request.'],\n  'loan.approved': ['Your request for ' + tool + ' was approved',\n    'Hi ' + name + ',\\n\\n' + other + ' approved your request to borrow the ' + tool + ' from ' + dates + '.\\nPlease return it by the end date.'],\n  'loan.declined': ['Your request for ' + tool + ' was declined',\n    'Hi ' + name + ',\\n\\nYour request to borrow the ' + tool + ' (' + dates + ') was declined. You can look for another tool on LendLoop.'],\n  'loan.cancelled': [other + ' cancelled a request for your ' + tool,\n    'Hi ' + name + ',\\n\\n' + other + ' cancelled their request to borrow your ' + tool + ' (' + dates + ').'],\n  'loan.returned': ['Thanks for returning the ' + tool,\n    'Hi ' + name + ',\\n\\n' + other + ' marked the ' + tool + ' as returned. Thanks for being a good neighbour!'],\n};\nconst [subject, text] = templates[e.event] || ['LendLoop update', 'Hi ' + name + ', there is an update on your loan.'];\nreturn [{ json: { event: e, message: { to: e.recipient.email || '', subject, text } } }];"
+      },
+      "id": "7767a12d-ebe8-49e4-aa5d-f575216ad924",
+      "name": "Compose message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "9e537099-b74d-4899-b2de-b2d7fa1e96e5",
+              "leftValue": "={{ $json.message.to }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "18e72ce0-e5b9-471f-a5d3-ed140fd7060f",
+      "name": "Has email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.LENDLOOP_FROM_EMAIL }}",
+        "toEmail": "={{ $json.message.to }}",
+        "subject": "={{ $json.message.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "34aefb1a-c990-47d2-bcef-8bfa6cfb32a3",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        100
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_WITH_YOUR_SMTP_CREDENTIAL",
+          "name": "LendLoop SMTP"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nfunction signed(payload) {\n  const secret = $env.LENDLOOP_CALLBACK_SECRET;\n  if (!secret) throw new Error('LENDLOOP_CALLBACK_SECRET is not set');\n  const body = JSON.stringify(payload);\n  const ts = Math.floor(Date.now() / 1000);\n  const sig = crypto.createHmac('sha256', secret).update(ts + '.' + body).digest('hex');\n  return { body, ts: String(ts), sig: 'sha256=' + sig };\n}\nconst e = $('Compose message').first().json;\nreturn [{ json: signed({\n  idempotencyKey: e.event.id,\n  loanId: e.event.loan.id,\n  kind: 'notification',\n  status: 'sent',\n  detail: 'Email sent: ' + e.message.subject,\n}) }];"
+      },
+      "id": "027809dc-ebb2-47c0-a775-9a101cdf5523",
+      "name": "Sign write-back (sent)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nfunction signed(payload) {\n  const secret = $env.LENDLOOP_CALLBACK_SECRET;\n  if (!secret) throw new Error('LENDLOOP_CALLBACK_SECRET is not set');\n  const body = JSON.stringify(payload);\n  const ts = Math.floor(Date.now() / 1000);\n  const sig = crypto.createHmac('sha256', secret).update(ts + '.' + body).digest('hex');\n  return { body, ts: String(ts), sig: 'sha256=' + sig };\n}\nconst e = $('Compose message').first().json;\nconst err = $input.first().json.error;\nconst detail = !e.message.to\n  ? 'No email address on file'\n  : 'Email failed: ' + String((err && (err.message || err)) || 'unknown error').slice(0, 150);\nreturn [{ json: signed({\n  idempotencyKey: e.event.id,\n  loanId: e.event.loan.id,\n  kind: 'notification',\n  status: 'failed',\n  detail,\n}) }];"
+      },
+      "id": "dfb04145-26cb-427d-a526-d5c835873099",
+      "name": "Sign write-back (failed)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "f8c7ac77-f984-4ec3-926c-07fb4ff8d07c",
+      "name": "Write back to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Loan event webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Accept (202)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept (202)": {
+      "main": [
+        [
+          {
+            "node": "Compose message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose message": {
+      "main": [
+        [
+          {
+            "node": "Has email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has email?": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sign write-back (failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Sign write-back (sent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sign write-back (failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign write-back (sent)": {
+      "main": [
+        [
+          {
+            "node": "Write back to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign write-back (failed)": {
+      "main": [
+        [
+          {
+            "node": "Write back to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "errorWorkflow": "REPLACE_WITH_ERROR_WORKFLOW_ID"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
