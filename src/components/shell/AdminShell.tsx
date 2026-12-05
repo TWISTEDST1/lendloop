@@ -22,7 +22,6 @@ import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { api } from "@convex/_generated/api";
 import { LogoMark } from "@/components/Logo";
-import { useStoreUser } from "@/components/useStoreUser";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; subtitle: string; exact?: boolean };
 
@@ -70,7 +69,6 @@ function isActive(pathname: string, item: NavItem) {
 
 // The admin frame: a dark sidebar that folds down to icons, and a white top bar.
 export function AdminShell({ children }: { children: ReactNode }) {
-  useStoreUser();
   const pathname = usePathname();
   const me = useQuery(api.users.me);
   const collapsed = useSyncExternalStore(collapsedStore.subscribe, collapsedStore.get, () => false);

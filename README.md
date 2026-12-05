@@ -113,7 +113,9 @@ npx convex run admin:setRole '{"name":"Ama Mensah","role":"admin"}'
 npx convex run admin:setRole '{"name":"Ama Mensah","role":"user"}'
 ```
 
-A normal user who signs in on the admin page only sees an "Admins only" message, because the role is checked on the server for every admin query.
+**Only an enrolled admin gets in.** If any other account signs in on this page, the panel never appears, not even the menu. The account is signed out at once and sent back to the sign-in page with this message: "We could not sign you in. This account cannot be used here. If you think this is a mistake, please contact support."
+
+**Why the message does not say "email not found" or "not an admin".** I give one general message for every reason on purpose. A specific message would let a stranger try email addresses one by one and learn which ones are real and which ones belong to admins (this is called account enumeration). With one message they learn nothing. The real reason is still recorded where it is safe: the role check runs on the server, and the admin queries return no data to that account at any point.
 
 **What an admin can do:** see all loans, listings, users, email activity and the audit log, remove any listing, and give or remove the Trusted Lender badge. An admin cannot approve or decline a loan for somebody else, cannot see emails or passwords, and cannot make another admin from the browser.
 

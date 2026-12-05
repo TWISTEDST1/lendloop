@@ -1,26 +1,39 @@
 "use client";
 
+import { useClerk } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
-import { Lock } from "lucide-react";
-import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { api } from "@convex/_generated/api";
-import { Empty, Loading } from "@/components/ui";
+import { useStoreUser } from "@/components/useStoreUser";
+import { Loading } from "@/components/ui";
 
-// Keeps the admin screens away from everybody else. This is only for a tidy screen:
-// the admin queries already return nothing to a normal user.
+// This stands in front of the whole admin panel, the sidebar and menus included.
+// Until Convex confirms the admin role, the visitor sees a loading screen only.
+// An account without the role is signed out at once and sent back to the sign-in page
+// with a general error, so it never gets a look at the panel, not even the menu.
+//
+// This is for the screen. The data is locked separately: the admin queries in Convex
+// return nothing to a normal user whatever the browser shows.
 export function AdminOnly({ children }: { children: ReactNode }) {
+  const { isLoading, isAuthenticated } = useStoreUser();
   const me = useQuery(api.users.me);
-  if (me === undefined) return <Loading />;
-  if (me?.role !== "admin") {
+  const { signOut } = useClerk();
+  const turnedAway = useRef(false);
+
+  const checking = isLoading || me === undefined;
+  const allowed = !checking && isAuthenticated && me?.role === "admin";
+
+  useEffect(() => {
+    if (checking || allowed || turnedAway.current) return;
+    turnedAway.current = true;
+    void signOut({ redirectUrl: "/admin/sign-in?denied=1" });
+  }, [checking, allowed, signOut]);
+
+  if (!allowed) {
     return (
-      <Empty icon={Lock}>
-        <span className="font-medium text-ink">Admins only</span>
-        This area is for neighbourhood admins. Your account does not have the admin role.
-        <Link href="/app" className="mt-2 font-semibold text-brand hover:underline">
-          Go to my dashboard
-        </Link>
-      </Empty>
+      <div className="theme-admin grid min-h-screen place-items-center bg-canvas">
+        <Loading label="Checking your access…" />
+      </div>
     );
   }
   return <>{children}</>;

@@ -2,7 +2,9 @@ import { SignIn } from "@clerk/nextjs";
 import { ArrowLeft, KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Logo } from "@/components/Logo";
+import { Denied } from "./Denied";
 
 export const metadata: Metadata = {
   title: "Sign in - LendLoop",
@@ -33,7 +35,10 @@ export default function AdminSignIn() {
         </Link>
       </section>
 
-      <section className="grid place-items-center px-4 py-10">
+      <section className="flex flex-col items-center justify-center px-4 py-10">
+        <Suspense>
+          <Denied />
+        </Suspense>
         <SignIn routing="hash" forceRedirectUrl="/admin" withSignUp={false} appearance={{ elements: { footerAction: { display: "none" } } }} />
       </section>
     </main>

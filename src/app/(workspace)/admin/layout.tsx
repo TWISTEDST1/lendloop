@@ -6,17 +6,18 @@ import { Loading } from "@/components/ui";
 
 export const instant = false;
 
-// I protect the admin area three times. The server checks there is a session, the
-// browser hides the screens from people who are not admins, and every admin query and
-// mutation checks the role again inside Convex. The last one is the lock that matters.
+// I protect the admin area three times. The server checks there is a session. AdminOnly
+// then holds back the whole panel, menus included, until the admin role is confirmed,
+// and signs out anybody who does not have it. And every admin query and mutation checks
+// the role again inside Convex. The last one is the lock that matters.
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AdminShell>
-      <Suspense fallback={<Loading />}>
-        <RequireSignIn to="/admin/sign-in">
-          <AdminOnly>{children}</AdminOnly>
-        </RequireSignIn>
-      </Suspense>
-    </AdminShell>
+    <Suspense fallback={<Loading />}>
+      <RequireSignIn to="/admin/sign-in">
+        <AdminOnly>
+          <AdminShell>{children}</AdminShell>
+        </AdminOnly>
+      </RequireSignIn>
+    </Suspense>
   );
 }
