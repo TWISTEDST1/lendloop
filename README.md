@@ -272,6 +272,7 @@ src/
   app/(workspace)/admin/       admin pages: dashboard, loans, listings, users, automation, audit log
   components/                  cards, calendar, charts, page frames
   proxy.ts                     Clerk session and the early redirect
+tests/e2e.mjs          end-to-end checks for the backend
 n8n/workflows/         the three workflows to import
 docker-compose.yml     n8n and Mailpit
 ```
@@ -289,7 +290,15 @@ I tested the backend from end to end against a local Convex deployment, with tes
 - **Input cleaning:** a line break in a tool name is removed.
 - **Public data:** the signed-out list shows no owner, condition or description.
 
-`npm run typecheck`, `npm run lint` and `npm run build` pass. The checks run from a script on my machine. With more time I would move them into `convex-test` so they run in CI.
+To run them yourself against a **local** Convex deployment (the script creates and deletes test users, so do not point it at real data):
+
+```bash
+npx convex env set ADMIN_EMAILS admin@example.com
+npx convex env set N8N_CALLBACK_SECRET test-callback-secret-123
+npm run test:e2e
+```
+
+`npm run typecheck`, `npm run lint` and `npm run build` also pass. With more time I would move these checks into `convex-test` so they run in CI.
 
 ## What I would add for production
 

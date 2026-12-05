@@ -21,7 +21,7 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { api } from "@convex/_generated/api";
-import { AuditTimeline } from "@/components/admin/AuditTable";
+import { AuditTimeline } from "@/components/admin/AuditTimeline";
 import { BarList, ColumnChart, SegmentBar } from "@/components/admin/charts";
 import { Kpi, Loading, PageHead, Panel, SectionLabel } from "@/components/ui";
 import { formatDay, timeAgo } from "@/lib/format";

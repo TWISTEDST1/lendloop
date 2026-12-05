@@ -1,4 +1,4 @@
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { addDays, todayUtc } from "./lib/validators";
@@ -27,34 +27,22 @@ export const reset = internalMutation({
   },
 });
 
-const DEMO_TOOLS = [
-  { owner: "ama", was: "Cordless drill", name: "Cordless drill set", category: "Power tools", condition: "Good", description: "18V with two batteries and a bit set." },
-  { owner: "ama", was: "Extension ladder (6 m)", name: "Step ladder (6 ft)", category: "Ladders & access", condition: "Like new", description: "Aluminium, folds flat and fits in a car boot." },
-  { owner: "kofi", was: "Hedge trimmer", name: "Grass trimmer", category: "Garden", condition: "Fair", description: "Electric, 10 m cable included." },
-  { owner: "kofi", was: "Pressure washer", name: "Lawn mower", category: "Garden", condition: "Good", description: "Petrol, freshly serviced. Fuel not included." },
-  { owner: "esi", was: "Camping stove", name: "Camping tent (4 person)", category: "Camping & outdoor", condition: "Like new", description: "Pops up in minutes. Pegs and carry bag included." },
-  { owner: "esi", was: "Stand mixer", name: "HD projector", category: "Electronics", condition: "Good", description: "1080p with HDMI cable. Great for film nights." },
-] as const;
+type DemoTool = {
+  owner: "ama" | "kofi" | "esi";
+  name: string;
+  category: Doc<"tools">["category"];
+  condition: Doc<"tools">["condition"];
+  description: string;
+};
 
-/** Renames my first set of demo tools without breaking the loans that point at them. */
-export const renameDemoTools = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    let renamed = 0;
-    for (const tool of await ctx.db.query("tools").collect()) {
-      const match = DEMO_TOOLS.find((t) => t.was === tool.name);
-      if (!match) continue;
-      await ctx.db.patch(tool._id, { name: match.name, category: match.category, description: match.description });
-      renamed++;
-    }
-    for (const entry of await ctx.db.query("auditLogs").collect()) {
-      let summary = entry.summary;
-      for (const t of DEMO_TOOLS) summary = summary.replace(`"${t.was}"`, `"${t.name}"`);
-      if (summary !== entry.summary) await ctx.db.patch(entry._id, { summary });
-    }
-    return `Renamed ${renamed} demo tools.`;
-  },
-});
+const DEMO_TOOLS: DemoTool[] = [
+  { owner: "ama", name: "Cordless drill set", category: "Power tools", condition: "Good", description: "18V with two batteries and a bit set." },
+  { owner: "ama", name: "Step ladder (6 ft)", category: "Ladders & access", condition: "Like new", description: "Aluminium, folds flat and fits in a car boot." },
+  { owner: "kofi", name: "Grass trimmer", category: "Garden", condition: "Fair", description: "Electric, 10 m cable included." },
+  { owner: "kofi", name: "Lawn mower", category: "Garden", condition: "Good", description: "Petrol, freshly serviced. Fuel not included." },
+  { owner: "esi", name: "Camping tent (4 person)", category: "Camping & outdoor", condition: "Like new", description: "Pops up in minutes. Pegs and carry bag included." },
+  { owner: "esi", name: "HD projector", category: "Electronics", condition: "Good", description: "1080p with HDMI cable. Great for film nights." },
+];
 
 export const demo = internalMutation({
   args: {},
@@ -66,16 +54,17 @@ export const demo = internalMutation({
     const kofi = await neighbour("Kofi Boateng", false);
     const esi = await neighbour("Esi Owusu", false);
 
-    const tool = (ownerId: typeof ama, name: string, category: string, condition: string, description: string) =>
-      ctx.db.insert("tools", {
-        ownerId,
-        name,
-        category: category as never,
-        condition: condition as never,
-        description,
+    const owners = { ama, kofi, esi };
+    for (const t of DEMO_TOOLS) {
+      await ctx.db.insert("tools", {
+        ownerId: owners[t.owner],
+        name: t.name,
+        category: t.category,
+        condition: t.condition,
+        description: t.description,
         status: "active",
       });
-    for (const t of DEMO_TOOLS) await tool({ ama, kofi, esi }[t.owner], t.name, t.category, t.condition, t.description);
+    }
     return "Seeded 3 neighbours and 6 tools.";
   },
 });

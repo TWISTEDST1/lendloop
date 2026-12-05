@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "seed": "convex run seed:demo"
+    "seed": "convex run seed:demo",
+    "test:e2e": "node tests/e2e.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.11.0",

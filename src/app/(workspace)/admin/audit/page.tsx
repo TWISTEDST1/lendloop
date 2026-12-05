@@ -3,7 +3,7 @@
 import { useQuery } from "convex/react";
 import { useState } from "react";
 import { api } from "@convex/_generated/api";
-import { AuditTimeline } from "@/components/admin/AuditTable";
+import { AuditTimeline } from "@/components/admin/AuditTimeline";
 import { Chips, Loading, PageHead, Panel } from "@/components/ui";
 
 type Group = "all" | "tool" | "loan" | "user";
